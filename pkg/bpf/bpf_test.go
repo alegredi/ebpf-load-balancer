@@ -1,6 +1,9 @@
 package bpf
 
 import (
+	"bytes"
+	"encoding/binary"
+	"net"
 	"testing"
 
 	"github.com/cilium/ebpf"
@@ -42,4 +45,29 @@ func TestLoadCollectionSpec(t *testing.T) {
 	if spec.Programs["xdp_lb_func"].SectionName != "xdp" {
 		t.Errorf("expected section name 'xdp', got %s", spec.Programs["xdp_lb_func"].SectionName)
 	}
+}
+
+func TestIPv4ToNetworkUint32(t *testing.T) {
+	ip32, err := ipv4ToNetworkUint32(net.ParseIP("10.1.31.100"))
+	if err != nil {
+		t.Errorf("expect ip not to be nil")
+	}
+
+	buf := make([]byte, 4)
+	binary.NativeEndian.PutUint32(buf, ip32)
+
+	if !bytes.Equal(buf, []byte{10, 1, 31, 100}) {
+		t.Errorf("Ips doesn't match")
+	}
+
+	_, err = ipv4ToNetworkUint32(net.ParseIP("::1"))
+	if err == nil {
+		t.Errorf("expect ip not to be nil")
+	}
+
+	_, err = ipv4ToNetworkUint32(nil)
+	if err == nil {
+		t.Errorf("expect ip not to be nil")
+	}
+
 }

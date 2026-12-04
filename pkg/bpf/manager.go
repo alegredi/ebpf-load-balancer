@@ -92,13 +92,13 @@ func (m *Manager) ConfigureService(vip net.IP, port uint16, numBackends uint16, 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	v4 := vip.To4()
-	if v4 == nil {
+	vipU32, err := ipv4ToNetworkUint32(vip)
+	if err != nil {
 		return fmt.Errorf("VIP must be an IPv4 address, got %s", vip)
 	}
 
 	cfg := xdpLbServiceConfig{
-		Vip:         binary.BigEndian.Uint32(v4),
+		Vip:         vipU32,
 		Port:        htons(port),
 		NumBackends: numBackends,
 		Enabled:     1,
@@ -117,8 +117,8 @@ func (m *Manager) SetBackend(idx uint32, be BackendEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	v4 := be.IP.To4()
-	if v4 == nil {
+	backendIP, err := ipv4ToNetworkUint32(be.IP)
+	if err != nil {
 		return fmt.Errorf("backend IP must be IPv4: %s", be.IP)
 	}
 
@@ -133,7 +133,7 @@ func (m *Manager) SetBackend(idx uint32, be BackendEntry) error {
 	}
 
 	info := xdpLbBackendInfo{
-		Ipv4:   binary.BigEndian.Uint32(v4),
+		Ipv4:   backendIP,
 		Port:   htons(be.Port),
 		Mac:    macBytes,
 		Weight: be.Weight,
@@ -209,4 +209,13 @@ func (m *Manager) Close() error {
 
 func htons(v uint16) uint16 {
 	return (v << 8) | (v >> 8)
+}
+
+func ipv4ToNetworkUint32(ip net.IP) (uint32, error) {
+	v4 := ip.To4()
+	if v4 == nil {
+		return 0, fmt.Errorf("ip v4 is nil")
+	}
+
+	return binary.NativeEndian.Uint32(v4), nil
 }
