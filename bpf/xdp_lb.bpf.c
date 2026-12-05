@@ -54,6 +54,8 @@ struct stats_record {
     __u64 forwarded_packets;
     __u64 dropped_packets;
     __u64 pass_packets;
+    __u64 tcp_packets;
+    __u64 udp_packets;
 };
 
 // BPF Maps
@@ -120,11 +122,19 @@ static __always_inline __u32 hash_5tuple(const struct flow_key *key) {
     return hash;
 }
 
-static __always_inline void update_stats(__u64 bytes, int action) {
+static __always_inline void update_stats(__u64 bytes, int action, __u8 protocol) {
     __u32 key = 0;
     struct stats_record *rec = bpf_map_lookup_elem(&stats_map, &key);
+
     if (!rec)
         return;
+  
+    if (protocol == IPPROTO_TCP){
+        rec->tcp_packets++;
+    }else if (protocol == IPPROTO_UDP) {
+        rec->udp_packets++;    
+    }
+
     rec->rx_packets++;
     rec->rx_bytes += bytes;
     if (action == XDP_TX) {
@@ -211,7 +221,7 @@ int xdp_lb_func(struct xdp_md *ctx) {
     }
 
     if (cfg->num_backends == 0 || cfg->num_backends > MAX_BACKENDS) {
-        update_stats(pkt_len, XDP_DROP);
+        update_stats(pkt_len, XDP_DROP, key.protocol);
         return XDP_DROP;
     }
 
@@ -250,7 +260,7 @@ int xdp_lb_func(struct xdp_md *ctx) {
     }
 
     if (!found_active) {
-        update_stats(pkt_len, XDP_DROP);
+        update_stats(pkt_len, XDP_DROP, key.protocol);
         return XDP_DROP;
     }
 
@@ -263,13 +273,13 @@ int xdp_lb_func(struct xdp_md *ctx) {
 
     struct backend_info *target = bpf_map_lookup_elem(&backends_map, &chosen_idx);
     if (!target) {
-        update_stats(pkt_len, XDP_DROP);
+        update_stats(pkt_len, XDP_DROP, key.protocol);
         return XDP_DROP;
     }
 
     // If configured in PASS/telemetry mode, do not rewrite packet, just record telemetry
     if (cfg->forward_mode == 1) {
-        update_stats(pkt_len, XDP_PASS);
+        update_stats(pkt_len, XDP_PASS, key.protocol);
         return XDP_PASS;
     }
 
@@ -304,6 +314,6 @@ int xdp_lb_func(struct xdp_md *ctx) {
     __builtin_memcpy(eth->h_dest, target->mac, ETH_ALEN);
     __builtin_memcpy(eth->h_source, old_dst_mac, ETH_ALEN);
 
-    update_stats(pkt_len, XDP_TX);
+    update_stats(pkt_len, XDP_TX, key.protocol);
     return XDP_TX;
 }

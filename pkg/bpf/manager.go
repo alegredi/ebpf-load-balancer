@@ -41,6 +41,8 @@ type Stats struct {
 	ForwardedPackets uint64
 	DroppedPackets   uint64
 	PassPackets      uint64
+	TcpPackets       uint64
+	UdpPackets       uint64
 }
 
 // Manager controls the lifecycle of eBPF programs, maps, and network links.
@@ -186,7 +188,10 @@ func (m *Manager) GetStats() (Stats, error) {
 		total.ForwardedPackets += s.ForwardedPackets
 		total.DroppedPackets += s.DroppedPackets
 		total.PassPackets += s.PassPackets
+		total.TcpPackets += s.TcpPackets
+		total.UdpPackets += s.UdpPackets
 	}
+
 	return total, nil
 }
 

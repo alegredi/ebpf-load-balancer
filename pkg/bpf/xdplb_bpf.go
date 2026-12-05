@@ -54,6 +54,8 @@ type xdpLbStatsRecord struct {
 	ForwardedPackets uint64
 	DroppedPackets   uint64
 	PassPackets      uint64
+	TcpPackets       uint64
+	UdpPackets       uint64
 }
 
 // Names of all BPF objects in the ELF.
